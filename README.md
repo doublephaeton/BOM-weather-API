@@ -40,7 +40,7 @@ The page holds its own copy of the spec, so editing the YAML does not update it.
 
 ## Sources and confidence
 
-- Most endpoints come from [community documentation]() with trimmed samples. They were not tested for this work.
+- Most endpoints come from [community documentation](https://github.com/flcdrg/bureau_of_meteorology/blob/f94ca40153a43d2cbdaa20967f490e9ee2720e5a/api doc/NewAPI.md) with trimmed samples. They were not tested for this work.
 - The warning detail schema comes from one live response (`IDN21035`, Severe Thunderstorm Warning, 14 December 2026).
 - Which query parameters are required is partly assumed.
 
