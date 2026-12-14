@@ -7,7 +7,7 @@ Reference material for `https://api.bom.gov.au/apikey/v1`, the API behind the Bu
 | Output | What it is |
 | --- | --- |
 | `bom-api-openapi.yaml` | OpenAPI 3.0.3 description of 14 `GET` endpoints |
-| `bom-api-browser.html` | Single-page browser for the same endpoints ([published copy](https://claude.ai/artifact/6UMQAPmnvBs6W3d4j1kefn), private unless shared) |
+| `bom-api-browser.html` | Single-page browser for the same endpoints ([published copy](https://doublephaeton.github.io/BOM-weather-API/)) |
 
 ## Using the spec
 
@@ -40,7 +40,7 @@ The page holds its own copy of the spec, so editing the YAML does not update it.
 
 ## Sources and confidence
 
-- Most endpoints come from [community documentation](https://doublephaeton.github.io/BOM-weather-API/) with trimmed samples. They were not tested for this work.
+- Most endpoints come from [community documentation]() with trimmed samples. They were not tested for this work.
 - The warning detail schema comes from one live response (`IDN21035`, Severe Thunderstorm Warning, 14 December 2026).
 - Which query parameters are required is partly assumed.
 
