@@ -7,7 +7,7 @@ Reference material for `https://api.bom.gov.au/apikey/v1`, the API behind the Bu
 | Output | What it is |
 | --- | --- |
 | `bom-api-openapi.yaml` | OpenAPI 3.0.3 description of 14 `GET` endpoints |
-| `bom-api-browser.html` | Single-page browser for the same endpoints ([published copy](https://doublephaeton.github.io/BOM-weather-API/)) |
+| `bom-api-browser.html` | Single-page browser for the same endpoints ([published copy](https://claude.ai/artifact/6UMQAPmnvBs6W3d4j1kefn), private unless shared) |
 
 ## Using the spec
 
@@ -40,7 +40,12 @@ The page holds its own copy of the spec, so editing the YAML does not update it.
 
 ## Sources and confidence
 
-- Most endpoints come from [community documentation](https://github.com/flcdrg/bureau_of_meteorology/blob/f94ca40153a43d2cbdaa20967f490e9ee2720e5a/api doc/NewAPI.md) with trimmed samples. They were not tested for this work.
+- Most endpoints come from [community documentation](https://github.com/flcdrg/bureau_of_meteorology/blob/f94ca40153a43d2cbdaa20967f490e9ee2720e5a/api%20doc/NewAPI.md) with trimmed samples. Apart from the live checks listed here, they were not tested for this work.
+- Place details fields were checked against three live calls without query parameters (Darwin City, Lobethal and Mount Buller, 14 December 2026).
+- Latest observation fields were checked against live calls (stations 83024 Mount Buller and 14015 Darwin Airport, 15 December 2026).
+- Recent observations (station 14015) and the observation list item shape were checked against live calls on 15 December 2026. A two-station list (14015 and 14318) was checked from a response captured separately.
+- Tide prediction fields were checked against one live call (SA_TP017, 15 December 2026).
+- Place autocomplete fields were checked against one live call (Darwin City NT, 14 December 2026).
 - The warning detail schema comes from one live response (`IDN21035`, Severe Thunderstorm Warning, 14 December 2026).
 - Which query parameters are required is partly assumed.
 
@@ -52,6 +57,8 @@ The page holds its own copy of the spec, so editing the YAML does not update it.
 
 ## Parsing notes
 
+- Any observation reading can be `null`, and this varies by station.
+- Match `obs_list` entries on station number, not position.
 - Forecast and observation wind speeds marked `mps` are metres per second.
 - Many warning text fields contain HTML. Sanitise before display.
 - `is_hazard` is a string, not a boolean.

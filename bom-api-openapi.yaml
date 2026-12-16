@@ -47,7 +47,7 @@ paths:
         example: true
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
@@ -56,7 +56,10 @@ paths:
                   candidates:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Place'
+                      $ref: '#/components/schemas/PlaceCandidate'
+                  total_count:
+                    type: integer
+      description: Response fields checked against one live call (Darwin City NT) on 14 December 2026.
   /locations/places/details/place/{place_id}:
     get:
       tags:
@@ -74,8 +77,34 @@ paths:
         in: query
         required: false
         schema:
-          type: string
-        example: nearby_type:bom_stn,elevation:300,capability:SENSOR_TEMPERATURE_DB,match_coastal_status:true
+          type: array
+          items:
+            type: string
+            pattern: ^(nearby_type|elevation|capability|match_coastal_status):.+$
+        example:
+        - nearby_type:bom_stn
+        - elevation:300
+        - capability:SENSOR_TEMPERATURE_DB
+        - match_coastal_status:true
+        style: form
+        explode: false
+        description: 'Comma-separated key:value pairs. nearby_type: Type of nearby item to return (bom_stn = BoM
+          weather station). elevation: Meaning and unit not documented; possibly an elevation limit in metres. capability:
+          Probably restricts results to stations with this sensor. No other values seen. match_coastal_status: Probably
+          matches coastal places with coastal stations.'
+        x-filter-parts:
+        - key: nearby_type
+          example: bom_stn
+          description: Type of nearby item to return (bom_stn = BoM weather station).
+        - key: elevation
+          example: '300'
+          description: Meaning and unit not documented; possibly an elevation limit in metres.
+        - key: capability
+          example: SENSOR_TEMPERATURE_DB
+          description: Probably restricts results to stations with this sensor. No other values seen.
+        - key: match_coastal_status
+          example: 'true'
+          description: Probably matches coastal places with coastal stations.
       - name: radius
         in: query
         required: false
@@ -90,7 +119,7 @@ paths:
         example: 10
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
@@ -98,6 +127,10 @@ paths:
                 properties:
                   place:
                     $ref: '#/components/schemas/Place'
+      description: Fields checked against live calls for o6051889726 (Darwin City) and o1897809128 (Lobethal) and
+        bvic_pt046 (Mount Buller) with no query parameters, 14 December 2026. Without filter, nearest and nearby
+        can be places rather than weather stations. locality_fcst and tsunami_warn are optional. coast, marine_coast
+        and tidal_location can hold null values. metropolitan and coast_warn can hold a single blank entry.
   /forecasts/daily/{x}/{y}:
     get:
       tags:
@@ -388,12 +421,20 @@ paths:
         example: SA_TP017
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
                 type: object
                 properties:
+                  meta:
+                    type: object
+                    properties:
+                      issue_time_utc:
+                        type: string
+                        format: date-time
+                      local_timezone:
+                        type: string
                   fcst:
                     type: object
                     properties:
@@ -417,6 +458,9 @@ paths:
                                     format: date-time
                                   type:
                                     type: string
+                                    description: low or high
+      description: 'Fields checked against one live call for SA_TP017, 15 December 2026: eight days, three or four
+        tides a day. date_utc is local midnight expressed in UTC. The datum for height_m is not stated in the response.'
   /observations/latest/{station_id}/atm/surf_air:
     get:
       tags:
@@ -429,75 +473,27 @@ paths:
         required: true
         schema:
           type: string
-        example: '14015'
+        example: '83024'
       - name: include_qc_results
         in: query
-        required: false
+        required: true
         schema:
           type: boolean
         example: false
+        description: true adds a qc_result object to each of the six obs groups; false omits them (compared at station
+          14015). Marked required because a call to 14015 without it returned a client error (inferred; the reason
+          was not shown).
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  stn:
-                    type: object
-                    properties:
-                      identity:
-                        type: object
-                        properties:
-                          bom_stn_num:
-                            type: integer
-                          bom_stn_name:
-                            type: string
-                          wmo_stn_id:
-                            type: integer
-                      location:
-                        type: object
-                        properties:
-                          lat_dec_deg:
-                            type: number
-                          long_dec_deg:
-                            type: number
-                          timezone:
-                            type: string
-                  obs:
-                    type: object
-                    properties:
-                      datetime_utc:
-                        type: string
-                        format: date-time
-                      temp:
-                        type: object
-                        properties:
-                          dry_bulb_1min_cel:
-                            type: number
-                          apparent_1min_cel:
-                            type: number
-                          dry_bulb_max_cel:
-                            type: number
-                          dry_bulb_min_cel:
-                            type: number
-                          rel_hum_percent:
-                            type: number
-                      wind:
-                        type: object
-                        properties:
-                          speed_10m_mps:
-                            type: number
-                          dirn_10m_ord:
-                            type: string
-                          gust_speed_10m_max_mps:
-                            type: number
-                      precip:
-                        type: object
-                        properties:
-                          since_0900lct_total_mm:
-                            type: number
+                $ref: '#/components/schemas/LatestObservation'
+      description: Fields checked against one live call for stations 83024 (Mount Buller) and 14015 (Darwin Airport)
+        on 15 December 2026. Types of fields that were null at both stations are inferred from their names. With
+        include_qc_results=true, each obs group also has qc_result. Only 0 and null were seen and their meanings
+        are undocumented; 0 also appeared against null readings.
   /observations/recent/{station_id}/atm/surf_air:
     get:
       tags:
@@ -517,12 +513,14 @@ paths:
         schema:
           type: string
           format: date-time
+        example: '2026-12-14T02:00:00Z'
       - name: to_time_utc
         in: query
         required: false
         schema:
           type: string
           format: date-time
+        example: '2026-12-15T02:00:00Z'
       - name: duration
         in: query
         required: false
@@ -534,20 +532,33 @@ paths:
         required: false
         schema:
           type: boolean
-        example: false
+        example: true
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
                 type: object
                 properties:
+                  stn:
+                    $ref: '#/components/schemas/Station'
                   obs_recent:
                     type: array
                     items:
                       type: object
-      description: The website requests 72 hours. Grouped by day.
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        astro:
+                          $ref: '#/components/schemas/Astro'
+                        obs:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/Observation'
+      description: Checked against one live call for station 14015 (24 hours, PT30M, include_qc_results=true), 15
+        December 2026. Returned 49 readings, both ends included, grouped by station local date.
   /observations/extremes/latest/atm/surf_air:
     get:
       tags:
@@ -599,7 +610,7 @@ paths:
         example: false
       responses:
         '200':
-          description: OK (shape inferred from trimmed samples)
+          description: OK
           content:
             application/json:
               schema:
@@ -608,7 +619,10 @@ paths:
                   obs_list:
                     type: array
                     items:
-                      type: object
+                      $ref: '#/components/schemas/LatestObservation'
+      description: obs_list holds one entry per station, checked with a two-station response (14015 and 14318) supplied
+        by a user, 15 December 2026. Match entries on stn.identity.bom_stn_num rather than position. include_qc_results=false
+        omits qc_result. Any reading can be null.
   /warnings/list:
     get:
       tags:
@@ -692,15 +706,9 @@ components:
     Place:
       type: object
       properties:
+        elevation:
+          type: number
         id:
-          type: string
-        name:
-          type: string
-        state:
-          type: string
-        type:
-          type: string
-        timezone:
           type: string
         coordinate:
           type: object
@@ -719,9 +727,98 @@ components:
                   type: integer
                 y:
                   type: integer
+        name:
+          type: string
+        timezone:
+          type: string
+        postcode:
+          $ref: '#/components/schemas/Postcode'
+        type:
+          type: string
+        feature_code:
+          type: string
+        is_alpine:
+          type: boolean
         location_hierarchy:
           type: object
-          description: Area codes (aac) and nearest/nearby stations. Present in details.
+          properties:
+            public_district:
+              $ref: '#/components/schemas/Area'
+            coast:
+              $ref: '#/components/schemas/Area'
+            marine_coast:
+              $ref: '#/components/schemas/Area'
+            fire_district:
+              $ref: '#/components/schemas/Area'
+            tidal_location:
+              $ref: '#/components/schemas/Area'
+            locality_fcst:
+              $ref: '#/components/schemas/Area'
+            precis_fcst:
+              $ref: '#/components/schemas/Area'
+            tsunami_warn:
+              $ref: '#/components/schemas/Area'
+            region:
+              type: array
+              items:
+                $ref: '#/components/schemas/Area'
+            flood_watch_area:
+              type: array
+              items:
+                $ref: '#/components/schemas/Area'
+            metropolitan:
+              type: array
+              items:
+                $ref: '#/components/schemas/Area'
+            capital_area:
+              $ref: '#/components/schemas/Named'
+            post_code:
+              $ref: '#/components/schemas/Named'
+            suburb:
+              $ref: '#/components/schemas/Named'
+            lga:
+              $ref: '#/components/schemas/Named'
+            coast_warn:
+              type: array
+              items:
+                type: object
+                properties:
+                  aac:
+                    type: string
+                  description:
+                    type: string
+                  startPoint:
+                    type: object
+                    nullable: true
+                  endPoint:
+                    type: object
+                    nullable: true
+            nearest:
+              $ref: '#/components/schemas/NearbyPlace'
+            nearby:
+              type: array
+              items:
+                $ref: '#/components/schemas/NearbyPlace'
+            national_landscape:
+              type: string
+              nullable: true
+              example: Australian Alps
+            state:
+              type: object
+              properties:
+                abbrev:
+                  type: string
+                name:
+                  type: string
+                aac:
+                  type: string
+            country:
+              type: object
+              properties:
+                aac:
+                  type: string
+                name:
+                  type: string
     WarningDetail:
       type: object
       properties:
@@ -871,3 +968,423 @@ components:
                                 type: string
                               parent_code:
                                 type: string
+    PlaceCandidate:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        state:
+          type: string
+        type:
+          type: string
+        timezone:
+          type: string
+        coordinate:
+          type: object
+          properties:
+            longitude:
+              type: number
+            latitude:
+              type: number
+        gridcells:
+          type: object
+          properties:
+            forecast:
+              type: object
+              properties:
+                x:
+                  type: integer
+                y:
+                  type: integer
+        postcode:
+          $ref: '#/components/schemas/Postcode'
+        feature_code:
+          type: string
+          example: place
+        is_alpine:
+          type: boolean
+    Postcode:
+      type: object
+      properties:
+        name:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+    Area:
+      type: object
+      properties:
+        aac:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+    Named:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+    NearbyPlace:
+      type: object
+      properties:
+        elevation:
+          type: number
+        id:
+          type: string
+        coordinate:
+          type: object
+          properties:
+            longitude:
+              type: number
+            latitude:
+              type: number
+        gridcells:
+          type: object
+          properties:
+            forecast:
+              type: object
+              properties:
+                x:
+                  type: integer
+                y:
+                  type: integer
+        name:
+          type: string
+        timezone:
+          type: string
+        postcode:
+          $ref: '#/components/schemas/Postcode'
+        type:
+          type: string
+        feature_code:
+          type: string
+        is_alpine:
+          type: boolean
+        state:
+          type: string
+        distance:
+          type: number
+    LatestObservation:
+      type: object
+      properties:
+        stn:
+          $ref: '#/components/schemas/Station'
+        obs:
+          $ref: '#/components/schemas/Observation'
+    Station:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            bom_stn_num:
+              type: integer
+            wmo_stn_id:
+              type: integer
+            bom_stn_name:
+              type: string
+            river_stn_id:
+              type: string
+              nullable: true
+            wigos_stn_id:
+              type: string
+              nullable: true
+            ht_above_msl:
+              type: number
+            ht_barometer:
+              type: number
+              nullable: true
+        location:
+          type: object
+          properties:
+            lat_dec_deg:
+              type: number
+            long_dec_deg:
+              type: number
+            timezone:
+              type: string
+    Observation:
+      type: object
+      properties:
+        datetime_utc:
+          type: string
+          format: date-time
+        temp:
+          type: object
+          properties:
+            dry_bulb_1min_cel:
+              type: number
+              nullable: true
+            apparent_1min_cel:
+              type: number
+              nullable: true
+            dew_pnt_1min_cel:
+              type: number
+              nullable: true
+            wet_bulb_1min_avg_cel:
+              type: number
+              nullable: true
+            wet_bulb_globe_sun_cel:
+              type: number
+              nullable: true
+            wet_bulb_globe_shade_cel:
+              type: number
+              nullable: true
+            wet_bulb_depression_cel:
+              type: number
+              nullable: true
+            dry_bulb_max_cel:
+              type: number
+              nullable: true
+            dry_bulb_min_cel:
+              type: number
+              nullable: true
+            rel_hum_percent:
+              type: number
+              nullable: true
+            dry_bulb_max_time_utc:
+              type: string
+              format: date-time
+              nullable: true
+            dry_bulb_min_time_utc:
+              type: string
+              format: date-time
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                dry_bulb_1min_cel:
+                  type: integer
+                  nullable: true
+                apparent_1min_cel:
+                  type: integer
+                  nullable: true
+                dew_pnt_1min_cel:
+                  type: integer
+                  nullable: true
+                wet_bulb_1min_avg_cel:
+                  type: integer
+                  nullable: true
+                wet_bulb_globe_sun_cel:
+                  type: integer
+                  nullable: true
+                wet_bulb_globe_shade_cel:
+                  type: integer
+                  nullable: true
+                wet_bulb_depression_cel:
+                  type: integer
+                  nullable: true
+                dry_bulb_max_cel:
+                  type: integer
+                  nullable: true
+                dry_bulb_min_cel:
+                  type: integer
+                  nullable: true
+                rel_hum_percent:
+                  type: integer
+                  nullable: true
+        pres:
+          type: object
+          properties:
+            stn_lvl_hpa:
+              type: number
+              nullable: true
+            msl_hpa:
+              type: number
+              nullable: true
+            qnh_hpa:
+              type: number
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                stn_lvl_hpa:
+                  type: integer
+                  nullable: true
+                msl_hpa:
+                  type: integer
+                  nullable: true
+                qnh_hpa:
+                  type: integer
+                  nullable: true
+        wind:
+          type: object
+          properties:
+            speed_10m_mps:
+              type: number
+              nullable: true
+            gust_speed_10m_mps:
+              type: number
+              nullable: true
+            gust_dirn_10m_deg_t:
+              type: number
+              nullable: true
+            gust_speed_10m_max_mps:
+              type: number
+              nullable: true
+            dirn_10m_ord:
+              type: string
+              nullable: true
+            gust_10m_max_utc:
+              type: string
+              format: date-time
+              nullable: true
+            run_2m_total_m:
+              type: number
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                speed_10m_mps:
+                  type: integer
+                  nullable: true
+                gust_speed_10m_mps:
+                  type: integer
+                  nullable: true
+                gust_dirn_10m_deg_t:
+                  type: integer
+                  nullable: true
+                gust_speed_10m_max_mps:
+                  type: integer
+                  nullable: true
+                dirn_10m_ord:
+                  type: integer
+                  nullable: true
+                run_2m_total_m:
+                  type: integer
+                  nullable: true
+        precip:
+          type: object
+          properties:
+            since_0900lct_total_mm:
+              type: number
+              nullable: true
+            since_0000lct_total_mm:
+              type: number
+              nullable: true
+            24h_0900lct_total_mm:
+              type: number
+              nullable: true
+            10min_total_mm:
+              type: number
+              nullable: true
+            1h_total_mm:
+              type: number
+              nullable: true
+            24h_total_mm:
+              type: number
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                since_0900lct_total_mm:
+                  type: integer
+                  nullable: true
+                since_0000lct_total_mm:
+                  type: integer
+                  nullable: true
+                24h_0900lct_total_mm:
+                  type: integer
+                  nullable: true
+                10min_total_mm:
+                  type: integer
+                  nullable: true
+                1h_total_mm:
+                  type: integer
+                  nullable: true
+                24h_total_mm:
+                  type: integer
+                  nullable: true
+        visibility:
+          type: object
+          properties:
+            horiz_m:
+              type: number
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                horiz_m:
+                  type: integer
+                  nullable: true
+        cloud:
+          type: object
+          properties:
+            base_ht_s1_m:
+              type: number
+              nullable: true
+            base_ht_s2_m:
+              type: number
+              nullable: true
+            base_ht_s3_m:
+              type: number
+              nullable: true
+            base_ht_s4_m:
+              type: number
+              nullable: true
+            base_ht_s5_m:
+              type: number
+              nullable: true
+            low_layer_cover_amt_okta:
+              type: number
+              nullable: true
+            low_layer_height_m:
+              type: number
+              nullable: true
+            med_layer_cover_amt_okta:
+              type: number
+              nullable: true
+            med_layer_height_m:
+              type: number
+              nullable: true
+            high_layer_cover_amt_okta:
+              type: number
+              nullable: true
+            high_layer_height_m:
+              type: number
+              nullable: true
+            total_cover_amt_text:
+              type: string
+              nullable: true
+            qc_result:
+              type: object
+              properties:
+                base_ht_s1_m:
+                  type: integer
+                  nullable: true
+                base_ht_s2_m:
+                  type: integer
+                  nullable: true
+                base_ht_s3_m:
+                  type: integer
+                  nullable: true
+                base_ht_s4_m:
+                  type: integer
+                  nullable: true
+                base_ht_s5_m:
+                  type: integer
+                  nullable: true
+                low_layer_cover_amt_okta:
+                  type: integer
+                  nullable: true
+                low_layer_height_m:
+                  type: integer
+                  nullable: true
+                med_layer_cover_amt_okta:
+                  type: integer
+                  nullable: true
+                med_layer_height_m:
+                  type: integer
+                  nullable: true
+                high_layer_cover_amt_okta:
+                  type: integer
+                  nullable: true
+                high_layer_height_m:
+                  type: integer
+                  nullable: true
